@@ -128,8 +128,23 @@ impl OpenAiProvider {
             .map(|u| u.trim_end_matches('/').to_string())
             .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
 
-        let client = Client::builder()
-            .timeout(std::time::Duration::from_secs(60))
+        let mut client_builder = Client::builder().timeout(std::time::Duration::from_secs(60));
+        if reqwest::Url::parse(&base_url)
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.eq_ignore_ascii_case("api.perplexity.ai"))
+            })
+            .unwrap_or(false)
+        {
+            let mut default_headers = reqwest::header::HeaderMap::new();
+            default_headers.insert(
+                reqwest::header::HeaderName::from_static("x-pplx-integration"),
+                reqwest::header::HeaderValue::from_static("novalclaw"),
+            );
+            client_builder = client_builder.default_headers(default_headers);
+        }
+        let client = client_builder
             .build()
             .expect("failed to build reqwest client");
 
